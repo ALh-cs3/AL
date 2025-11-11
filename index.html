@@ -1,0 +1,225 @@
+import pygame
+import random
+import sys
+
+# 初始化pygame
+pygame.init()
+
+# 游戏窗口设置
+WIDTH, HEIGHT = 800, 600
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("成都超人")
+
+# 颜色定义
+SKY_BLUE = (135, 206, 235)
+RED = (255, 0, 0)
+GREEN = (0, 255, 0)
+YELLOW = (255, 255, 0)
+BROWN = (139, 69, 19)
+WHITE = (255, 255, 255)
+
+# 游戏角色
+class ChengduSuperman:
+    def __init__(self):
+        self.x = 100
+        self.y = HEIGHT // 2
+        self.width = 50
+        self.height = 70
+        self.velocity = 0
+        self.gravity = 0.5
+        self.jump_strength = -10
+        self.score = 0
+        self.lives = 3
+
+    def jump(self):
+        self.velocity = self.jump_strength
+
+    def update(self):
+        # 应用重力
+        self.velocity += self.gravity
+        self.y += self.velocity
+        
+        # 防止飞出屏幕
+        if self.y < 0:
+            self.y = 0
+            self.velocity = 0
+        if self.y > HEIGHT - self.height:
+            self.y = HEIGHT - self.height
+            self.velocity = 0
+
+    def draw(self):
+        # 绘制超人身体
+        pygame.draw.rect(screen, RED, (self.x, self.y, self.width, self.height))
+        # 绘制超人头部
+        pygame.draw.circle(screen, (255, 218, 185), (self.x + self.width // 2, self.y - 10), 20)
+        # 绘制披风
+        pygame.draw.polygon(screen, RED, [
+            (self.x + self.width, self.y + 10),
+            (self.x + self.width + 30, self.y + 20),
+            (self.x + self.width, self.y + self.height - 10)
+        ])
+        # 绘制S标志
+        pygame.draw.rect(screen, YELLOW, (self.x + 10, self.y + 15, 30, 20))
+        font = pygame.font.SysFont(None, 25)
+        text = font.render("蓉", True, RED)
+        screen.blit(text, (self.x + 18, self.y + 18))
+
+# 障碍物
+class Obstacle:
+    def __init__(self):
+        self.width = 50
+        self.height = random.randint(100, 300)
+        self.x = WIDTH
+        self.y = HEIGHT - self.height
+        self.speed = 5
+        self.passed = False
+
+    def update(self):
+        self.x -= self.speed
+
+    def draw(self):
+        pygame.draw.rect(screen, BROWN, (self.x, self.y, self.width, self.height))
+        # 添加成都特色元素 - 火锅
+        pygame.draw.circle(screen, RED, (self.x + self.width // 2, self.y - 15), 20)
+        pygame.draw.circle(screen, YELLOW, (self.x + self.width // 2, self.y - 15), 15)
+
+    def collide(self, superman):
+        superman_rect = pygame.Rect(superman.x, superman.y, superman.width, superman.height)
+        obstacle_rect = pygame.Rect(self.x, self.y, self.width, self.height)
+        return superman_rect.colliderect(obstacle_rect)
+
+# 收集物品
+class Collectible:
+    def __init__(self):
+        self.radius = 15
+        self.x = WIDTH
+        self.y = random.randint(50, HEIGHT - 50)
+        self.speed = 5
+        self.collected = False
+        self.type = random.choice(["熊猫", "火锅", "茶叶"])
+
+    def update(self):
+        self.x -= self.speed
+
+    def draw(self):
+        if self.type == "熊猫":
+            color = (0, 0, 0)
+            pygame.draw.circle(screen, color, (self.x, self.y), self.radius)
+            pygame.draw.circle(screen, WHITE, (self.x - 5, self.y - 5), 5)
+            pygame.draw.circle(screen, WHITE, (self.x + 5, self.y - 5), 5)
+        elif self.type == "火锅":
+            color = RED
+            pygame.draw.circle(screen, color, (self.x, self.y), self.radius)
+            pygame.draw.circle(screen, YELLOW, (self.x, self.y), self.radius - 5)
+        else:  # 茶叶
+            color = GREEN
+            pygame.draw.circle(screen, color, (self.x, self.y), self.radius)
+
+    def collide(self, superman):
+        superman_rect = pygame.Rect(superman.x, superman.y, superman.width, superman.height)
+        collectible_rect = pygame.Rect(self.x - self.radius, self.y - self.radius, 
+                                      self.radius * 2, self.radius * 2)
+        return superman_rect.colliderect(collectible_rect)
+
+# 游戏主函数
+def main():
+    clock = pygame.time.Clock()
+    superman = ChengduSuperman()
+    obstacles = []
+    collectibles = []
+    
+    obstacle_timer = 0
+    collectible_timer = 0
+    
+    font = pygame.font.SysFont(None, 36)
+    
+    running = True
+    game_over = False
+    
+    while running:
+        # 事件处理
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_SPACE and not game_over:
+                    superman.jump()
+                if event.key == pygame.K_r and game_over:
+                    # 重新开始游戏
+                    superman = ChengduSuperman()
+                    obstacles = []
+                    collectibles = []
+                    game_over = False
+        
+        if not game_over:
+            # 更新游戏状态
+            superman.update()
+            
+            # 生成障碍物
+            obstacle_timer += 1
+            if obstacle_timer > 100:
+                obstacles.append(Obstacle())
+                obstacle_timer = 0
+            
+            # 生成收集物品
+            collectible_timer += 1
+            if collectible_timer > 70:
+                collectibles.append(Collectible())
+                collectible_timer = 0
+            
+            # 更新障碍物
+            for obstacle in obstacles[:]:
+                obstacle.update()
+                if obstacle.x + obstacle.width < 0:
+                    obstacles.remove(obstacle)
+                elif obstacle.collide(superman):
+                    superman.lives -= 1
+                    obstacles.remove(obstacle)
+                    if superman.lives <= 0:
+                        game_over = True
+            
+            # 更新收集物品
+            for collectible in collectibles[:]:
+                collectible.update()
+                if collectible.x + collectible.radius < 0:
+                    collectibles.remove(collectible)
+                elif collectible.collide(superman):
+                    superman.score += 10
+                    collectibles.remove(collectible)
+        
+        # 绘制背景
+        screen.fill(SKY_BLUE)
+        
+        # 绘制地面
+        pygame.draw.rect(screen, GREEN, (0, HEIGHT - 20, WIDTH, 20))
+        
+        # 绘制远处的成都地标 - 简化版
+        pygame.draw.rect(screen, (200, 200, 200), (50, HEIGHT - 150, 30, 130))  # 电视塔
+        pygame.draw.rect(screen, (150, 150, 150), (150, HEIGHT - 120, 40, 100))  # 高楼
+        
+        # 绘制游戏元素
+        superman.draw()
+        for obstacle in obstacles:
+            obstacle.draw()
+        for collectible in collectibles:
+            collectible.draw()
+        
+        # 显示分数和生命值
+        score_text = font.render(f"分数: {superman.score}", True, WHITE)
+        lives_text = font.render(f"生命: {superman.lives}", True, WHITE)
+        screen.blit(score_text, (10, 10))
+        screen.blit(lives_text, (WIDTH - 120, 10))
+        
+        # 游戏结束显示
+        if game_over:
+            game_over_text = font.render("游戏结束! 按R键重新开始", True, RED)
+            screen.blit(game_over_text, (WIDTH // 2 - 150, HEIGHT // 2))
+        
+        pygame.display.flip()
+        clock.tick(60)
+    
+    pygame.quit()
+    sys.exit()
+
+if __name__ == "__main__":
+    main()
